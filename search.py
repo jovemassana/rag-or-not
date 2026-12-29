@@ -6,8 +6,10 @@ vector_search a small language model turns every section and the question into 3
               vector database does. With 24 manuals a list in memory is enough.
 merged        one list made of several: a page high on many lists comes first
               (reciprocal rank fusion).
+
+    python search.py rebuild   makes vectors.json again from the manuals in library
 """
-import array, base64, json, math, re
+import array, base64, json, math, re, sys
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -104,11 +106,32 @@ def embed(texts):
     return out
 
 
+def library_vectors():
+    return {"model": MODEL, "sections": [pack(v) for v in embed([page(s) for s in sections()])], "questions": {}}
+
+
+def rebuild(file=HERE / "vectors.json"):
+    """Turn the library into numbers again, from nothing. The old file stays until the new numbers are there."""
+    try:
+        text = json.dumps(library_vectors())
+    except Exception as e:
+        if not isinstance(e, ImportError) and all((HERE / "model" / f).is_file() for f in ("tokenizer.json", "model.onnx")):
+            raise
+        sys.exit(f"Nothing was changed: install numpy, onnxruntime and tokenizers, and put tokenizer.json and model.onnx of {MODEL} in the folder 'model'.")
+    file.write_text(text, "utf-8")
+
+
 def save_vectors(questions):
     """Turn the library and these questions into numbers. Questions saved before are kept."""
     file = HERE / "vectors.json"
-    data = json.loads(file.read_text("utf-8")) if file.exists() else {
-        "model": MODEL, "sections": [pack(v) for v in embed([page(s) for s in sections()])], "questions": {}}
+    data = json.loads(file.read_text("utf-8")) if file.exists() else library_vectors()
     new = [q for q in questions if q not in data["questions"]]
     data["questions"].update(zip(new, map(pack, embed(["Represent this sentence for searching relevant passages: " + q for q in new]))))
     file.write_text(json.dumps(data), "utf-8")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["rebuild"]:
+        sys.exit("Usage: python search.py rebuild")
+    rebuild()
+    print("vectors.json is new.")

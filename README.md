@@ -2,9 +2,9 @@
 
 [![tests](https://github.com/jovemassana/rag-or-not/actions/workflows/tests.yml/badge.svg)](https://github.com/jovemassana/rag-or-not/actions/workflows/tests.yml)
 
-**RAG or not? For 24 manuals: not. A bigger AI that read everything got 102 of 102 right, vector search 78.**
+**Do you need a search to chat with your documents? For 24 manuals: no. A bigger AI that read them all got 102 of 102 right.**
 
-You want an AI that answers from your own documents. Most guides start with a vector database: a search that compares meaning instead of words. Two simpler ways exist. Let the AI read everything, or search for plain words.
+You want an AI that answers from your own documents. Most guides start with RAG: first a search picks some pages, then the AI reads only those. The usual search is a vector database, which compares meaning instead of words. Two simpler ways exist. Let the AI read everything, or search for plain words.
 
 With 24 manuals (about 38,000 words), this is what we got:
 
@@ -19,7 +19,7 @@ So, for a small library: try the bigger AI without any search first. If you need
 
 ## Look at it in one minute
 
-You need Python 3 (tested with 3.12 and 3.14 on Windows and Ubuntu). Nothing to install, no account: all answers are saved here.
+You need Python 3 (tested with 3.12 and 3.14 on Windows and Ubuntu). Nothing to install, no account: all answers are saved here. On Mac and Linux, write `python3` instead of `python`.
 
 ```
 python mark.py table
@@ -101,7 +101,14 @@ This part needs [Claude Code](https://code.claude.com/docs/en/overview) and an a
 python ask.py "How tight do the cover bolts of Compressor 1 go?" --way whole-library --model sonnet
 ```
 
-Your own documents: put them as `.md` files in `library`, with the name on the first line and `## ` before each section. Word search and the whole library work at once. For the vector search, install `numpy`, `onnxruntime` and `tokenizers`, and put two files of the search model into a folder `model`: `tokenizer.json`, and `model.onnx` from its folder `onnx`. Then delete `vectors.json` and run `python -c "import search; search.save_vectors([])"`.
+Your own documents: put them as `.md` files in `library`, with the name on the first line and `## ` before each section. Word search and the whole library work at once. The vector search needs three packages, and two files of the [search model](https://huggingface.co/BAAI/bge-small-en-v1.5) in a folder `model`: `tokenizer.json`, and `model.onnx` from its folder `onnx`. Then build the search again:
+
+```
+python -m pip install numpy onnxruntime tokenizers
+python search.py rebuild
+```
+
+This replaces `vectors.json`, which holds the search for our manuals.
 
 | File | What it is |
 |---|---|

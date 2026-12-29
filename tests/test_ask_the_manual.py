@@ -1,5 +1,6 @@
-import json, sys, unittest
+import json, subprocess, sys, tempfile, unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -70,6 +71,35 @@ class Search(unittest.TestCase):
             for q in mark.questions(name) if (ROOT / f"{name}.jsonl").exists() else []:
                 if q["kind"] != "not there":
                     self.assertIn(words(q["proof"]).lstrip("- "), text[q["machine"], q["heading"]], q["id"])
+
+
+class Rebuild(unittest.TestCase):
+    """On a file in a temporary folder, never on the real vectors.json."""
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder, self.file = Path(folder.name), Path(folder.name) / "vectors.json"
+        self.file.write_bytes(b"the old file\r\n")
+
+    def test_without_the_packages_or_the_model_nothing_changes(self):
+        search.sections()  # read before HERE points to the empty folder
+        for error in (ImportError("numpy"), OSError("no model")):
+            with mock.patch.object(search, "embed", side_effect=error), mock.patch.object(search, "HERE", self.folder), self.assertRaises(SystemExit) as stop:
+                search.rebuild(self.file)
+            self.assertIn("install numpy", stop.exception.code)
+            self.assertEqual(self.file.read_bytes(), b"the old file\r\n")
+
+    def test_it_writes_every_section_and_no_question(self):
+        with mock.patch.object(search, "embed", lambda texts: [[float(len(t)), 0.5] for t in texts]):
+            search.rebuild(self.file)
+        data = json.loads(self.file.read_text("utf-8"))
+        self.assertEqual((data["model"], data["questions"]), (search.MODEL, {}))
+        self.assertEqual([list(search.unpack(v)) for v in data["sections"]], [[len(search.page(s)), 0.5] for s in search.sections()])
+
+    def test_another_word_shows_the_usage(self):
+        for words in ([], ["rebuilt"], ["rebuild", "now"]):
+            r = subprocess.run([sys.executable, str(ROOT / "search.py"), *words], capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stderr.strip()), (1, "Usage: python search.py rebuild"))
 
 
 if __name__ == "__main__":
